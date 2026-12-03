@@ -22,7 +22,7 @@ FROM cleaned_cafe_sales;
 
 #############################################################################################
 
-#1 Getting to know the data
+#2 Getting to know the data
 
 DESCRIBE cleaned_cafe_sales;
 
@@ -30,11 +30,11 @@ SELECT *
 FROM cleaned_cafe_sales
 LIMIT 10;
 
-SELECT DISTINCT Item, `Price Per Unit`, COUNT(*)
+SELECT Item, `Price Per Unit`, COUNT(*)
 FROM cleaned_cafe_sales
 GROUP BY Item, `Price Per Unit`;
 
-SELECT DISTINCT `Payment Method`, COUNT(*)
+SELECT `Payment Method`, COUNT(*)
 FROM cleaned_cafe_sales
 GROUP BY `Payment Method`;
 
@@ -48,7 +48,7 @@ GROUP BY `Price Per Unit`;
 
 ############################################################################################
 
-#2 Cleaning the text (Whitespaces)
+#3 Cleaning the text (Whitespaces)
 # No Text To Clean Here
 
 SELECT COUNT(*) FROM cleaned_cafe_sales
@@ -59,13 +59,7 @@ WHERE CHAR_LENGTH(`Transaction ID`) <> CHAR_LENGTH(TRIM(`Transaction ID`))
    
 ##########################################################################
 
-#3 Standardize and Handle Missing Values
-# 492 Rows Handled
-
-SELECT DISTINCT Item, `Price Per Unit`, COUNT(*)
-FROM cleaned_cafe_sales
-WHERE `Price Per Unit` = 3
-GROUP BY Item;
+#4 Standardize and Handle Missing Values
 
 START TRANSACTION;
 
@@ -79,8 +73,101 @@ SET Item = CASE
     ELSE Item
 END;
 
+# 859 Rows Handled
+SELECT Item, `Price Per Unit`, COUNT(*)
+FROM cleaned_cafe_sales
+GROUP BY Item, `Price Per Unit`;
+
+COMMIT;
+
+START TRANSACTION;
+
+UPDATE cleaned_cafe_sales
+SET `Payment Method` = 'UNKNOWN' 
+WHERE TRIM(COALESCE(`Payment Method`, '')) = '' OR UPPER(`Payment Method`) = 'ERROR';
+
+-- 2581 Rows Handled --
+SELECT `Payment Method`, COUNT(*)
+FROM cleaned_cafe_sales
+GROUP BY `Payment Method`;
+
+COMMIT;
+
+
+-- 3265 need to be handled
+SELECT Location, COUNT(*)
+FROM cleaned_cafe_sales
+WHERE TRIM(COALESCE(Location, '')) = '' OR UPPER(Location) IN ('UNKNOWN', 'ERROR')
+GROUP BY Location;
+
+START TRANSACTION;
+
+UPDATE cleaned_cafe_sales
+SET Location = 'UNKNOWN'
+WHERE TRIM(COALESCE(Location, '')) = '' OR UPPER(Location) = 'ERROR';
+
+-- 3265 Rows Handled --
+SELECT Location, COUNT(*)
+FROM cleaned_cafe_sales
+GROUP BY Location;
+
+COMMIT;
+
+-- 862 Rows Need To Be Handled
+SELECT COUNT(*)
+FROM cleaned_cafe_sales
+WHERE Quantity * `Price Per Unit` <> `Total Spent`;
+
+START TRANSACTION;
+
+UPDATE cleaned_cafe_sales
+SET `Total Spent` = Quantity * `Price Per Unit`
+WHERE Quantity * `Price Per Unit` <> `Total Spent`;
+
+-- 862 Rows Handled
+SELECT COUNT(*)
+FROM cleaned_cafe_sales
+WHERE Quantity * `Price Per Unit` <> `Total Spent`;
+
 COMMIT;
 
 SELECT *
 FROM cleaned_cafe_sales;
+
+-- 410 Rows Need To Be Handled
+SELECT DISTINCT `Transaction Date`, COUNT(*) 
+FROM cleaned_cafe_sales
+WHERE `Transaction Date` NOT REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+   OR `Transaction Date` IS NULL
+GROUP BY `Transaction Date`;
+
+START TRANSACTION;
+
+UPDATE cleaned_cafe_sales
+SET `Transaction Date` = NULL
+WHERE `Transaction Date` NOT REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+   OR TRIM(`Transaction Date`) = '';
+   
+-- 410 Rows Handled
+SELECT DISTINCT `Transaction Date`, COUNT(*) 
+FROM cleaned_cafe_sales
+WHERE `Transaction Date` NOT REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+   OR `Transaction Date` IS NULL
+GROUP BY `Transaction Date`;
+
+ COMMIT;
+ 
+ #########################################################################
+ 
+#5 Remove Duplicates
+-- No Duplicates Found & NULL Values Found In Transaction ID
+
+SELECT `Transaction ID`, COUNT(*) AS copies
+FROM cleaned_cafe_sales
+GROUP BY `Transaction ID` 
+HAVING COUNT(*) > 1;
+
+SELECT COUNT(*) AS missing_transaction_ids
+FROM cleaned_cafe_sales
+WHERE `Transaction ID` IS NULL;
 
