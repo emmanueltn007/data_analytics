@@ -30,9 +30,9 @@ SELECT *
 FROM cleaned_cafe_sales
 LIMIT 10;
 
-SELECT DISTINCT Item, COUNT(*)
+SELECT DISTINCT Item, `Price Per Unit`, COUNT(*)
 FROM cleaned_cafe_sales
-GROUP BY Item ;
+GROUP BY Item, `Price Per Unit`;
 
 SELECT DISTINCT `Payment Method`, COUNT(*)
 FROM cleaned_cafe_sales
@@ -71,11 +71,16 @@ START TRANSACTION;
 
 UPDATE cleaned_cafe_sales
 SET Item = CASE
+    WHEN `Price Per Unit` = 1 AND (TRIM(COALESCE(Item, '')) = '' OR UPPER(Item) IN ('UNKNOWN', 'ERROR')) THEN 'Cookie'
 	WHEN `Price Per Unit` = 2 AND (TRIM(COALESCE(Item, '')) = '' OR UPPER(Item) IN ('UNKNOWN', 'ERROR')) THEN 'Coffee'
+    WHEN `Price Per Unit` = 5 AND (TRIM(COALESCE(Item, '')) = '' OR UPPER(Item) IN ('UNKNOWN', 'ERROR')) THEN 'Salad'
     WHEN `Price Per Unit` = 1.5 AND (TRIM(COALESCE(Item, '')) = '' OR UPPER(Item) IN ('UNKNOWN', 'ERROR')) THEN 'Tea'
     WHEN `Price Per Unit` IN (3, 4) AND (TRIM(COALESCE(Item, '')) = '' OR UPPER(Item) = 'ERROR') THEN 'UNKNOWN'
     ELSE Item
 END;
 
 COMMIT;
+
+SELECT *
+FROM cleaned_cafe_sales;
 
